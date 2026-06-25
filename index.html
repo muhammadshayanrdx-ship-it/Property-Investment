@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Real Estate Investor</title>
+
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{
+  margin:0;
+  min-height:100vh;
+  background:radial-gradient(circle at top,#123b70,#050612 60%);
+  color:white;
+  padding:14px;
+}
+h1{text-align:center;color:#00f7ff;text-shadow:0 0 20px #00f7ff}
+.small{text-align:center;color:#aaa;margin-bottom:15px}
+.grid{
+  max-width:1100px;
+  margin:auto;
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:12px;
+}
+.box,.card{
+  background:rgba(8,15,35,.92);
+  border:1px solid #00f7ff55;
+  border-radius:18px;
+  padding:15px;
+  box-shadow:0 0 18px #00f7ff33;
+}
+.box{text-align:center}
+.box span{color:#aaa;font-size:13px}
+.box h2{margin:8px 0 0}
+.section{
+  max-width:1100px;
+  margin:18px auto;
+}
+.section h2{color:#00f7ff}
+.properties{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:14px;
+}
+.card h3{margin-top:0}
+.price{font-size:22px;color:#00ff88;text-shadow:0 0 10px #00ff88}
+.info{color:#ccc;line-height:1.7}
+button{
+  width:100%;
+  border:none;
+  padding:13px;
+  border-radius:13px;
+  color:white;
+  font-weight:bold;
+  cursor:pointer;
+  margin-top:10px;
+  font-size:15px;
+}
+.buy{background:linear-gradient(90deg,#00b894,#00ff88)}
+.sell{background:linear-gradient(90deg,#d63031,#ff4d6d)}
+.reset{background:linear-gradient(90deg,#6c5ce7,#00f7ff)}
+.good{color:#00ff88}
+.bad{color:#ff4d6d}
+.log{
+  max-height:180px;
+  overflow:auto;
+  background:#060b18;
+  padding:12px;
+  border-radius:14px;
+  color:#ccc;
+  font-size:14px;
+}
+@media(max-width:850px){
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .properties{grid-template-columns:1fr}
+}
+@media(max-width:450px){
+  .grid{grid-template-columns:1fr}
+  h1{font-size:25px}
+}
+</style>
+</head>
+
+<body>
+
+<h1>🏠 Neon Real Estate Investor</h1>
+<div class="small">Practice game: 1 minute = 1 year</div>
+
+<div class="grid">
+  <div class="box"><span>Cash</span><h2 id="cash">$50,000</h2></div>
+  <div class="box"><span>Property Value</span><h2 id="propertyValue">$0</h2></div>
+  <div class="box"><span>Net Worth</span><h2 id="netWorth">$50,000</h2></div>
+  <div class="box"><span>Time</span><h2 id="time">2026 / Jan</h2></div>
+</div>
+
+<div class="section">
+  <button class="reset" onclick="resetGame()">Reset Game</button>
+</div>
+
+<div class="section">
+  <h2>Available Properties</h2>
+  <div class="properties" id="market"></div>
+</div>
+
+<div class="section">
+  <h2>Your Properties</h2>
+  <div class="properties" id="owned"></div>
+</div>
+
+<div class="section">
+  <h2>Activity Log</h2>
+  <div class="log" id="log">Game started. Buy properties and earn rent every month.</div>
+</div>
+
+<script>
+let cash = 50000;
+let startMoney = 50000;
+let year = 2026;
+let month = 0;
+
+let months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+let market = [
+  {
+    type:"Small House",
+    price:80000,
+    rent:850,
+    expenses:250,
+    growth:0.035
+  },
+  {
+    type:"Apartment Unit",
+    price:120000,
+    rent:1300,
+    expenses:420,
+    growth:0.045
+  },
+  {
+    type:"Duplex",
+    price:180000,
+    rent:2100,
+    expenses:700,
+    growth:0.05
+  },
+  {
+    type:"Luxury House",
+    price:260000,
+    rent:2900,
+    expenses:1000,
+    growth:0.055
+  },
+  {
+    type:"Small Building",
+    price:400000,
+    rent:5200,
+    expenses:1900,
+    growth:0.06
+  }
+];
+
+let owned = [];
+
+function money(n){
+  return "$" + Math.round(n).toLocaleString();
+}
+
+function log(text){
+  document.getElementById("log").innerHTML =
+    text + "<br>" + document.getElementById("log").innerHTML;
+}
+
+function renderMarket(){
+  let html = "";
+
+  market.forEach((p,i)=>{
+    html += `
+      <div class="card">
+        <h3>${p.type}</h3>
+        <div class="price">${money(p.price)}</div>
+        <div class="info">
+          Rent: ${money(p.rent)}/month<br>
+          Expenses: ${money(p.expenses)}/month<br>
+          Expected growth: ${(p.growth*100).toFixed(1)}% / year<br>
+          Down payment needed: ${money(p.price * 0.2)}
+        </div>
+        <button class="buy" onclick="buyProperty(${i})">Buy with 20% Down</button>
+      </div>
+    `;
+  });
+
+  document.getElementById("market").innerHTML = html;
+}
+
+function renderOwned(){
+  let html = "";
+
+  if(owned.length === 0){
+    document.getElementById("owned").innerHTML =
+      `<div class="card">You don't own any property yet.</div>`;
+    return;
+  }
+
+  owned.forEach((p,i)=>{
+    let equity = p.value - p.loan;
+    let profit = equity - p.downPayment;
+    let monthlyCashflow = p.rent - p.expenses - p.mortgage;
+
+    html += `
+      <div class="card">
+        <h3>${p.type}</h3>
+        <div class="price">${money(p.value)}</div>
+        <div class="info">
+          Bought for: ${money(p.buyPrice)}<br>
+          Loan left: ${money(p.loan)}<br>
+          Equity: ${money(equity)}<br>
+          Rent: ${money(p.rent)}/month<br>
+          Mortgage: ${money(p.mortgage)}/month<br>
+          Expenses: ${money(p.expenses)}/month<br>
+          Cash Flow:
+          <b class="${monthlyCashflow>=0?'good':'bad'}">
+            ${money(monthlyCashflow)}/month
+          </b><br>
+          Profit if sold:
+          <b class="${profit>=0?'good':'bad'}">
+            ${money(profit)}
+          </b>
+        </div>
+        <button class="sell" onclick="sellProperty(${i})">Sell Property</button>
+      </div>
+    `;
+  });
+
+  document.getElementById("owned").innerHTML = html;
+}
+
+function updateStats(){
+  let totalProperty = owned.reduce((sum,p)=>sum+p.value,0);
+  let totalLoans = owned.reduce((sum,p)=>sum+p.loan,0);
+  let netWorth = cash + totalProperty - totalLoans;
+  let profit = netWorth - startMoney;
+
+  document.getElementById("cash").innerText = money(cash);
+  document.getElementById("propertyValue").innerText = money(totalProperty);
+  document.getElementById("netWorth").innerHTML =
+    money(netWorth) + `<br><span class="${profit>=0?'good':'bad'}">${profit>=0?'+':''}${money(profit)}</span>`;
+  document.getElementById("time").innerText = year + " / " + months[month];
+}
+
+function buyProperty(i){
+  let base = market[i];
+  let down = base.price * 0.2;
+
+  if(cash < down){
+    alert("Not enough cash for down payment.");
+    return;
+  }
+
+  cash -= down;
+
+  owned.push({
+    type:base.type,
+    buyPrice:base.price,
+    value:base.price,
+    rent:base.rent,
+    expenses:base.expenses,
+    growth:base.growth,
+    downPayment:down,
+    loan:base.price * 0.8,
+    mortgage:(base.price * 0.8) / 360
+  });
+
+  log("Bought " + base.type + " with " + money(down) + " down payment.");
+  renderOwned();
+  updateStats();
+}
+
+function sellProperty(i){
+  let p = owned[i];
+  let sellFee = p.value * 0.04;
+  let received = p.value - p.loan - sellFee;
+
+  cash += received;
+  log("Sold " + p.type + " and received " + money(received) + " after loan and fees.");
+
+  owned.splice(i,1);
+  renderOwned();
+  updateStats();
+}
+
+function nextMonth(){
+  month++;
+
+  if(month >= 12){
+    month = 0;
+    year++;
+  }
+
+  owned.forEach(p=>{
+    let rentIncome = p.rent;
+    let totalCost = p.expenses + p.mortgage;
+    let cashflow = rentIncome - totalCost;
+
+    cash += cashflow;
+
+    let randomMarket = (Math.random() - 0.4) * 0.012;
+    let monthlyGrowth = (p.growth / 12) + randomMarket;
+    p.value += p.value * monthlyGrowth;
+
+    p.loan -= p.mortgage * 0.45;
+    if(p.loan < 0) p.loan = 0;
+  });
+
+  if(owned.length > 0){
+    log("New month: rent collected and property values updated.");
+  }
+
+  renderOwned();
+  updateStats();
+}
+
+function resetGame(){
+  cash = 50000;
+  year = 2026;
+  month = 0;
+  owned = [];
+  document.getElementById("log").innerHTML = "Game restarted.";
+  renderOwned();
+  updateStats();
+}
+
+renderMarket();
+renderOwned();
+updateStats();
+
+/*
+1 minute = 1 year.
+12 months in 60 seconds.
+So each month = 5 seconds.
+*/
+setInterval(nextMonth, 5000);
+</script>
+
+</body>
+</html>
